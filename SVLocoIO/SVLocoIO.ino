@@ -1085,7 +1085,7 @@ void updateBlink(uint8_t portIdx) {
         // only blink outputs, cnfg 144/145/208
         if (bitRead(svtable.svt.pincfg[portIdx].value2, 5)) { // contact 2 is inverse
             // only blink when output is ON
-            if (((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 1) {
+            if ((((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 1)) {
                 // send command only once
                 digitalWrite(pinMap[portIdx], HIGH);
                 blinkState[portIdx] = 0;
@@ -1094,7 +1094,7 @@ void updateBlink(uint8_t portIdx) {
                 blinkState[portIdx] = 1;
             }
         } else {
-            if (((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 0) {
+            if ((((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 0)) {
                 // send command only once
                 digitalWrite(pinMap[portIdx], LOW);
                 blinkState[portIdx] = 1;
