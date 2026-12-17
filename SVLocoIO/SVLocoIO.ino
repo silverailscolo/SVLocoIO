@@ -55,6 +55,7 @@
  Version 110:
  4/9/2026 Support additional option Active High by Michael Hochmuth
  8/9/2026 Support continuous output at contact2 by Michael Hochmuth
+ 17.11.2026 added flash support for outputs
 *************************************************************************/
 
 #include <Arduino.h>
@@ -404,9 +405,6 @@ void portFunction()
       svtable.data[3 * (s_port + 1)] = s_port_func;
       // set in EEPROM for persistence
       EEPROM.write(3 * (s_port + 1), s_port_func);
-
-      // set blink bit to ON
-      if (bitRead(svtable.svt.pincfg[s_port].cnfg, 4)) blinkState[s_port] = 1;
       Serial.print(F("New function set for "));
     }
     else {
@@ -604,9 +602,9 @@ void setup()
   // First initialize the LocoNet interface
   LocoNet.init(LN_TX_PIN); // Use explicit naming of the Tx Pin to avoid confusion
 
-  // Configure the serial port for 57600 baud
+  // Configure the serial port
 #ifdef DEBUG
-  Serial.begin(9600);
+  Serial.begin(115200);  // 9600 for old Nano USB, try 57600 on newer
 
   Serial.print(F("SVLocoIO (GCA50a) v.")); Serial.println(VERSION);
 
@@ -651,8 +649,12 @@ void setup()
       // set function in global vars
       svtable.svt.pincfg[n].cnfg = s_port_func;
       svtable.data[3 * (n + 1)] = s_port_func;
+      svtable.data[3 * (n + 1)+1] = (n+1) >> 1;
+      svtable.data[3 * (n + 1)+2] = ((n+1) & 0x01)<<5;
       // set in EEPROM for persistence
       EEPROM.write(3 * (n + 1), s_port_func);
+      EEPROM.write(3 * (n + 1)+1, (n+1) >> 1);
+      EEPROM.write(3 * (n + 1)+2, ((n+1) & 0x01)<<5);
     }
 
     // write 0 to remaining svtable.data & EEPROM 51 - 98
@@ -753,11 +755,8 @@ void loop()
   uint8_t n;
   bool hasChanged;
   int currentState;
-  static unsigned long IO_timing[8];                   // array[8] with Pulse- or Debounce timing for each IO-port
-  static byte remember_input[8];                       // remembers which input was active.  After "waittime" the program will reset this input(s)
 
   LocoNet_communication(0);                      // turn off LocoLED when the wait time has expired
-
 
   // Check for any received LocoNet packets
   LnPacket = LocoNet.receive();
@@ -823,12 +822,12 @@ void loop()
 
       if (hasChanged)
       {
-        LocoNet_communication(1);                                                        // turn on LocoLED
+        LocoNet_communication(1);  // turn on LocoLED
         #ifdef DEBUG
         Serial.print(F("INPUT ")); Serial.print(n);
-        Serial.print(F(" IN PIN ")); Serial.print(pinMap[n]);
+        Serial.print(F(" ON PIN ")); Serial.print(pinMap[n]);
         #endif
-        if (bitRead(svtable.svt.pincfg[n].cnfg, 6)) // configuration "Active High" is On
+        if (bitRead(svtable.svt.pincfg[n].cnfg, 6))  // configuration "Active High" is On
         {
           if (currentState == 0) {  // sensor / key activated
             #ifdef DEBUG
@@ -905,23 +904,25 @@ void notifySwitchRequest( uint16_t Address, uint8_t Output, uint8_t Direction )
         digitalWrite(pinMap[n], LOW);
         break;
       }
-      // If continue and hardware reset and Direction
+      // If continuous and hardware reset and Direction
       else if (bitRead(svtable.svt.pincfg[n].cnfg, 3) == 0 && bitRead(svtable.svt.pincfg[n].cnfg, 2) == 1 && bitRead(svtable.svt.pincfg[n].value2, 5) == Direction)
       {
-        if (Output)
-          digitalWrite(pinMap[n], HIGH);
-        else
-          digitalWrite(pinMap[n], LOW);
+        if (Output) {
+            digitalWrite(pinMap[n], HIGH);
+        } else {
+            digitalWrite(pinMap[n], LOW);
+        }
         break;
       }
-      // If continue and software reset, one Direction ON turns on and other Direction ON turns off
+      // If continuous and software reset, one Direction ON turns on and other Direction ON turns off
       // OFF messages are not listened for
       else if (bitRead(svtable.svt.pincfg[n].cnfg, 3) == 0 && bitRead(svtable.svt.pincfg[n].cnfg, 2) == 0 && Output)
       {
-        if (bitRead(svtable.svt.pincfg[n].value2,5) == Direction)         // added support for contact2
+        if (bitRead(svtable.svt.pincfg[n].value2, 5) == Direction) {  // support for contact2 since version 109
           digitalWrite(pinMap[n], HIGH);
-        else
+        } else {
           digitalWrite(pinMap[n], LOW);
+        }
         break;
       }
     }
@@ -1110,3 +1111,4 @@ void updateBlink(uint8_t portIdx) {
         }
     }
 }
+
