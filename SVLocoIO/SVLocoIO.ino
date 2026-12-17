@@ -162,8 +162,9 @@ const uint8_t configCodes[20] = {0,15,23,27,31,39,47,55,91,95,103,104,128,129,13
 unsigned long inpTimer[16];            // block delay per cnfg port
 uint8_t blinkRate = 0;                 // default board setting for blinking rate of output ports
 uint16_t blinkDuration = 1000;
-unsigned long currentBlinkMillis = 0;  // use the same time for all LED flashes to keep them synchronized
-unsigned long previousBlinkMillis = 0; // last time LED changed state
+// unsigned long currentBlinkMillis = 0;  // use the same time for all LED flashes to keep them synchronized
+// unsigned long previousBlinkMillis = 0; // last time LED changed state
+unsigned long startBlinkMillis = 0;      // use the same time for all LED flashes to keep them synchronized
 uint8_t blinkState[16];
 
 // other board config options
@@ -403,9 +404,6 @@ void portFunction()
       svtable.data[3 * (s_port + 1)] = s_port_func;
       // set in EEPROM for persistence
       EEPROM.write(3 * (s_port + 1), s_port_func);
-
-      // set blink bit to ON
-      if (bitRead(svtable.svt.pincfg[s_port].cnfg, 4)) blinkState[s_port] = 1;
       Serial.print(F("New function set for "));
     }
     else {
@@ -605,7 +603,7 @@ void setup()
 
   // Configure the serial port
 #ifdef DEBUG
-  Serial.begin(9600);  // slower for old Nano USB, try 57600 on newer
+  Serial.begin(115200);  // 9600 for old Nano USB, try 57600 on newer
 
   Serial.print(F("SVLocoIO (GCA50a) v.")); Serial.println(VERSION);
 
@@ -683,7 +681,7 @@ void setup()
     //    <variable CV="0" mask="XXXXXXXV" item="Port Refresh" default="0">
 
     blinkRate = (svtable.data[0] >> 4);  // actual blinkPeriod was matched to an HDL LocoIO
-    blinkDuration = 1000 - 30 * blinkRate; // use 50% of blinkPeriod. See also FlashTime const
+    blinkDuration = 1000 - 60 * blinkRate; // use 50% of blinkPeriod. See also FlashTime const
 #ifdef DEBUG
     Serial.print(F("Board blink rate: ")); Serial.print(blinkRate); Serial.print( ". blink period: "); Serial.print(blinkDuration * 2); Serial.println(F(" ms"));
 #endif
@@ -755,7 +753,7 @@ void loop()
   bool hasChanged;
   int currentState;
   static unsigned long IO_timing[8];                   // array[8] with Pulse- or Debounce timing for each IO-port
-  currentBlinkMillis = millis();                       // capture the latest value of millis()
+  // currentBlinkMillis = millis();                       // capture the latest value of millis()
   static byte remember_input[8];                       // remembers which input was active.  After "waittime" the program will reset this input(s)
 
   LocoNet_communication(0);                      // turn off LocoLED when the wait time has expired
@@ -825,12 +823,12 @@ void loop()
 
       if (hasChanged)
       {
-        LocoNet_communication(1);                                                        // turn on LocoLED
+        LocoNet_communication(1);  // turn on LocoLED
         #ifdef DEBUG
         Serial.print(F("INPUT ")); Serial.print(n);
-        Serial.print(F(" IN PIN ")); Serial.print(pinMap[n]);
+        Serial.print(F(" ON PIN ")); Serial.print(pinMap[n]);
         #endif
-        if (bitRead(svtable.svt.pincfg[n].cnfg, 6)) // configuration "Active High" is On
+        if (bitRead(svtable.svt.pincfg[n].cnfg, 6))  // configuration "Active High" is On
         {
           if (currentState == 0) {  // sensor / key activated
             #ifdef DEBUG
@@ -907,7 +905,7 @@ void notifySwitchRequest( uint16_t Address, uint8_t Output, uint8_t Direction )
         digitalWrite(pinMap[n], LOW);
         break;
       }
-      // If continue and hardware reset and Direction
+      // If continuous and hardware reset and Direction
       else if (bitRead(svtable.svt.pincfg[n].cnfg, 3) == 0 && bitRead(svtable.svt.pincfg[n].cnfg, 2) == 1 && bitRead(svtable.svt.pincfg[n].value2, 5) == Direction)
       {
         if (Output) {
@@ -917,16 +915,14 @@ void notifySwitchRequest( uint16_t Address, uint8_t Output, uint8_t Direction )
         }
         break;
       }
-      // If continue and software reset, one Direction ON turns on and other Direction ON turns off
+      // If continuous and software reset, one Direction ON turns on and other Direction ON turns off
       // OFF messages are not listened for
       else if (bitRead(svtable.svt.pincfg[n].cnfg, 3) == 0 && bitRead(svtable.svt.pincfg[n].cnfg, 2) == 0 && Output)
       {
-        if (bitRead(svtable.svt.pincfg[n].value2, 5) == Direction) {  // added support for contact2 in version 109
+        if (bitRead(svtable.svt.pincfg[n].value2, 5) == Direction) {  // support for contact2 since version 109
           digitalWrite(pinMap[n], HIGH);
-          if (bitRead(svtable.svt.pincfg[n].cnfg, 4)==1) blinkState[n] = 1;
         } else {
           digitalWrite(pinMap[n], LOW);
-          blinkState[n] = 0;
         }
         break;
       }
@@ -1089,44 +1085,27 @@ void sendPeerPacket(uint8_t p0, uint8_t p1, uint8_t p2)
   0d129 = 0b10000001
 **********************************************************************************************************************/
 void updateBlink(uint8_t portIdx) {
-  if (blinkRate > 0) {
-	  if ((bitRead(svtable.svt.pincfg[portIdx].cnfg, 7) == 1) && (blinkState[portIdx] == 1)) {  // only blink for outputs, cnfg 144/145/208
-         if (bitRead(svtable.svt.pincfg[portIdx].value2, 5)) {  // only blink when output is ON
-            if (((millis() - startBlinkMillis) % (blinkRate*blinkDuration)) < blinkRate*(blinkDuration/2)) {
-               digitalWrite(pinMap[portIdx], HIGH);
-            } else {
-               digitalWrite(pinMap[portIdx], LOW);
+    if ((bitRead(svtable.svt.pincfg[portIdx].cnfg, 7) == 1) && (bitRead(svtable.svt.pincfg[n].cnfg, 4) == 1) {
+        // only blink outputs, cnfg 144/145/208
+        if (bitRead(svtable.svt.pincfg[portIdx].value2, 5)) { // contact 2 is inverse
+            // only blink when output is ON
+            if (((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 1) {
+                // send command only once
+                digitalWrite(pinMap[portIdx], HIGH);
+                blinkState[portIdx] = 0;
+            } else if (blinkState[portIdx] == 0) {
+                digitalWrite(pinMap[portIdx], LOW);
+                blinkState[portIdx] = 1;
             }
-         } else {
-                if (((millis() - startBlinkMillis) % (blinkRate*blinkDuration)) < blinkRate*(blinkDuration/2)) {
-                    digitalWrite(pinMap[portIdx], LOW);
-                } else {
-                    digitalWrite(pinMap[portIdx], HIGH);
-                }
-                // if output is currently off, wait for the interval to expire before turning it on
-                // if (currentBlinkMillis - previousBlinkMillis >= blinkDuration)
-                // time is up, so change the state to LOW (on)
-                // digitalWrite(pinMap[portIdx], LOW);
-                // blinkState[portIdx] = 0;
-                // previousBlinkMillis = previousBlinkMillis + blinkDuration; // save the time when we changed to on
-                // }
-                // else if (blinkState[portIdx] == 0)
-                // {
-                // if output is currently on, wait for the duration to expire before turning it off
-                // if (currentBlinkMillis - previousBlinkMillis >= blinkDuration)
-                // { // time is up, so change the state to HIGH (off)
-                //          digitalWrite(pinMap[portIdx], HIGH);
-                //          blinkState[portIdx] = 1;
-                //          previousBlinkMillis = previousBlinkMillis + blinkDuration; // save the time when we changed to off
-                //        }
-                //      } else {
-                //        Serial.print(F("Unexpected blinkState ")); Serial.print(blinkState[portIdx]);
-                //        Serial.print(F(" for Port ")); Serial.println(portIdx);
-                //      }
-                //    } else { // output commanded state if HIGH (off) so turn off pin
-                //      digitalWrite(pinMap[portIdx], HIGH);
-                //      blinkState[portIdx] == 0;
-          }
-       }
-	}
+        } else {
+            if (((millis() - startBlinkMillis) % blinkDuration) < blinkDuration) and (blinkState[portIdx] == 0) {
+                // send command only once
+                digitalWrite(pinMap[portIdx], LOW);
+                blinkState[portIdx] = 1;
+            } else if (blinkState[portIdx] == 1) {
+                digitalWrite(pinMap[portIdx], HIGH);
+                blinkState[portIdx] = 0;
+            }
+        }
+    }
 }
