@@ -468,7 +468,7 @@ void moduleAddress()
   if (arg != NULL)
   {
     s_board_lo = atoi(arg);  // convert char string to int
-    if (s_board_lo > 255 || s_board_lo < 1 || s_board_hi == 80)  // 80/1 is reserved LocoBuffer address
+    if (s_board_lo < 1 || s_board_hi == 80)  // 80/1 is reserved LocoBuffer address
     {
       Serial.print(F("Invalid board low address: "));
       Serial.println(s_board_lo);
@@ -480,7 +480,7 @@ void moduleAddress()
     if (arg == NULL) s_board_hi = 1;
     else s_board_hi = atoi(arg);  // convert char string to int
     
-    if (s_board_hi > 255 || s_board_hi < 1)
+    if (s_board_hi < 1)
     {
       Serial.print(F("Invalid board high address: "));
       Serial.println(s_board_hi);
@@ -514,7 +514,7 @@ void moduleBlinkRate()
   if (arg != NULL)
   {
     s_board_blink = atoi(arg);  // convert char string to int
-    if (s_board_blink > 15 || s_board_blink < 0)
+    if (s_board_blink > 15)
     {
       Serial.print(F("Invalid board blink rate: "));
       Serial.println(s_board_blink);
@@ -752,12 +752,8 @@ void loop()
   uint8_t n;
   bool hasChanged;
   int currentState;
-  static unsigned long IO_timing[8];                   // array[8] with Pulse- or Debounce timing for each IO-port
-  // currentBlinkMillis = millis();                       // capture the latest value of millis()
-  static byte remember_input[8];                       // remembers which input was active.  After "waittime" the program will reset this input(s)
 
   LocoNet_communication(0);                      // turn off LocoLED when the wait time has expired
-
 
   // Check for any received LocoNet packets
   LnPacket = LocoNet.receive();
@@ -1085,7 +1081,7 @@ void sendPeerPacket(uint8_t p0, uint8_t p1, uint8_t p2)
   0d129 = 0b10000001
 **********************************************************************************************************************/
 void updateBlink(uint8_t portIdx) {
-    if ((bitRead(svtable.svt.pincfg[portIdx].cnfg, 7) == 1) && (bitRead(svtable.svt.pincfg[n].cnfg, 4) == 1) {
+    if ((bitRead(svtable.svt.pincfg[portIdx].cnfg, 7) == 1) && (bitRead(svtable.svt.pincfg[portIdx].cnfg, 4) == 1)) {
         // only blink outputs, cnfg 144/145/208
         if (bitRead(svtable.svt.pincfg[portIdx].value2, 5)) { // contact 2 is inverse
             // only blink when output is ON
