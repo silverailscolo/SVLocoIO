@@ -6,14 +6,20 @@
 ## Overview
 **SVLocoIO** is a sketch for an Arduino Nano based LocoIO module.
 
+Version 1.10 includes:
+- contact2 support
+- blinking outputs fixed
+
 Version 1.07 includes:
 - startup reporting in the Serial Console
-- blinking outputs using the Blink Rate board setting
-- read/configure ports using commands over serial (type H in Serial Monitor)
+- blinking outputs using the Blink Rate board setting (0-15 = slow-fast)
+- read/configure ports using commands over serial (type "H" in Serial Monitor to see all available commands)
 
 The code requires GCA50a hardware, available as a PCB or kit from [P. Giling](https://wiki.rocrail.net/doku.php?id=gca51-en).
 
 Earlier version were successfully used in RocRail and JMRI.
+
+Customize active options such as serial commands and legacy JMRI4 support, monitor serial baud rate and the onboard LED pin in the header of the `SVLocoIO.ino` sketch.
 
 ### Authors
 - [Dani Guisado](http://www.clubncaldes.com)
@@ -36,9 +42,10 @@ from Rocrail (Programming->GCA->GCA50), from JMRI (LocoIO Tool) or - since versi
 * The included `rfid2ln` lib was adapted from https://github.com/lmmeng/rfid2ln
   to compile in Arduino IDE.
 * Inspired on the GCA50 board from [Peter Giling](http://www.phgiling.net/)
+* Assistance from [Michael Hochmuth](http://www.simandit.de) for v1.10 hardware checks and blink
 * Also inspired by LocoShield from [SPCoast](http://www.scuba.net/)
 * Thanks also to [Rocrail group](http://www.rocrail.org)
-* 
+
 * Based on MRRwA LocoNet libraries for Arduino - http://mrrwa.org/ and
   the LocoNet Monitor example.
 * Inspired on the GCA50 board from Peter Giling - http://www.phgiling.net/
@@ -59,9 +66,9 @@ Follow the Arduino IDE guidelines.
 ### Nano IO pinout
 | pin | function                                                    |
 |-----|-------------------------------------------------------------|
-| 0,1 | Serial, used to debug and LocoNet Monitor (uncomment DEBUG) 
-| 2,3,4,5,6 | Configurable I/O from 1 to 5                                
-| 7 | LocoNet TX                    
-| 8 | LocoNet RX                    
-| 9,10,11,12,13 | Configurable I/O from 6 to 10                               
-| A0,A1,A2,A3,A4,A5 | Configurable I/O from 11 to 16                              
+| 0,1 | Serial, used to debug and LocoNet Monitor (uncomment DEBUG) |
+| 2,3,4,5,6 | Configurable I/O from 1 to 5 |
+| 7 | LocoNet TX |
+| 8 | LocoNet RX |
+| 9,10,11,12,13 | Configurable I/O from 6 to 1 |
+| A0,A1,A2,A3,A4,A5 | Configurable I/O from 11 to 16 |
