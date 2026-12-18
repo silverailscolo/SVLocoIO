@@ -296,6 +296,8 @@ void turnOn()
             Serial.print(s_port);
             Serial.print(F(" because it is an input."));
         }
+    } else {
+        Serial.println(F("TurnOff error: Enter a port number from 0 to 15"));
     }
   }
   else {
@@ -326,9 +328,8 @@ void turnOff()
             Serial.print(s_port);
             Serial.print(F(" because it is an input."));
         }
-    }
-    else {
-        Serial.print(F("Enter a port number from 0 to 15"));
+    } else {
+        Serial.println(F("TurnOff error: Enter a port number from 0 to 15"));
     }
   }
   else {
